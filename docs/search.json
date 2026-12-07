@@ -1,0 +1,261 @@
+[
+  {
+    "objectID": "appendix.html",
+    "href": "appendix.html",
+    "title": "Appendix: Data and Methods",
+    "section": "",
+    "text": "This page is for readers who want the technical details. The story itself is in the Report."
+  },
+  {
+    "objectID": "appendix.html#data-source",
+    "href": "appendix.html#data-source",
+    "title": "Appendix: Data and Methods",
+    "section": "Data source",
+    "text": "Data source\n\nFlights: all 336,776 domestic flights that departed from JFK, LaGuardia (LGA) and Newark (EWR) in 2013. Source: US Bureau of Transportation Statistics (BTS), On-Time Performance data.\nWeather: hourly observations at the three airports (ASOS weather stations).\nBoth tables come in the R package nycflights13 (Wickham, 2021), version 1.0.2, which is released under the CC0 licence.\nUnit of observation: one scheduled flight."
+  },
+  {
+    "objectID": "appendix.html#definitions",
+    "href": "appendix.html#definitions",
+    "title": "Appendix: Data and Methods",
+    "section": "Definitions",
+    "text": "Definitions\n\nLate: arrived more than 15 minutes after the scheduled arrival time. This is the definition the US Department of Transportation uses for on-time statistics.\nCancelled: no recorded departure time (8,255 flights). Cancelled and diverted flights (no arrival delay) are excluded from all “share late” figures.\nTime of day: the scheduled departure hour, which is what a traveller can choose when booking.\nRain: precipitation above zero recorded at the departure airport in the scheduled departure hour.\nAirlines: only airlines with at least 5,000 arrived flights are compared, so that small airlines with few flights do not show random extremes."
+  },
+  {
+    "objectID": "appendix.html#data-preparation",
+    "href": "appendix.html#data-preparation",
+    "title": "Appendix: Data and Methods",
+    "section": "Data preparation",
+    "text": "Data preparation\nAll cleaning happens in R/01_prepare_data.R, which writes data/processed/flights_clean.rds:\n\n\nShow code\n# Data preparation: raw -&gt; processed\n# Run once from the project root:  Rscript R/01_prepare_data.R\n#\n# Source: R package {nycflights13} (Wickham 2021), which contains all flights\n# that departed from New York City airports (JFK, LGA, EWR) in 2013, taken from\n# the US Bureau of Transportation Statistics, plus hourly weather (ASOS stations).\n# install.packages(\"nycflights13\") if needed.\n\nlibrary(dplyr)\nlibrary(nycflights13)\n\ndir.create(\"data/processed\", recursive = TRUE, showWarnings = FALSE)\n\n# A flight counts as \"late\" if it arrives more than 15 minutes after schedule.\n# This is the official US definition of an on-time flight (FAA / BTS).\nlate_threshold &lt;- 15\n\nairport_names &lt;- c(\n  EWR = \"Newark\",\n  JFK = \"JFK\",\n  LGA = \"LaGuardia\"\n)\n\nflights_clean &lt;- flights |&gt;\n  left_join(airlines, by = \"carrier\") |&gt;\n  left_join(\n    weather |&gt; select(origin, time_hour, precip, visib, wind_speed),\n    by = c(\"origin\", \"time_hour\")\n  ) |&gt;\n  mutate(\n    cancelled = is.na(dep_time),                    # never departed\n    late      = arr_delay &gt; late_threshold,         # NA if cancelled / diverted\n    airline   = sub(\" (Inc\\\\.|Co\\\\.|Corporation)$\", \"\", name),\n    airport   = airport_names[origin],\n    month     = factor(month.abb[month], levels = month.abb),\n    # POSIXlt wday: 0 = Sunday. Not using weekdays(), which depends on the system language.\n    weekday   = factor(c(\"Sun\", \"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\")[as.POSIXlt(time_hour)$wday + 1],\n                       levels = c(\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\", \"Sun\")),\n    rain      = precip &gt; 0\n  ) |&gt;\n  select(\n    date = time_hour, month, weekday,\n    hour,                                           # scheduled departure hour\n    airport, airline, dest,\n    dep_delay, arr_delay, late, cancelled,\n    rain, visib, wind_speed\n  )\n\nsaveRDS(flights_clean, \"data/processed/flights_clean.rds\")\nmessage(\"Wrote \", nrow(flights_clean), \" flights to data/processed/flights_clean.rds\")\n\n\nThe charts are built with functions in R/charts.R, which the report, the slides and the dashboard all use:\n\n\nShow code\n# Chart functions shared by report.qmd, slides.qmd and dashboard.qmd.\n# Each takes the processed flights data and returns a ggplot object.\n# Titles/subtitles are added on the page, because report and slides word them differently.\n\nsource(\"R/theme.R\")\n\nhour_label &lt;- function(h) {\n  ifelse(h == 12, \"noon\",\n         ifelse(h &lt; 12, paste(h, \"am\"), paste(h - 12, \"pm\")))\n}\n\n# 1. How late are flights? -----------------------------------------------------\nplot_delay_distribution &lt;- function(d) {\n  a &lt;- arrived(d)\n  share_early &lt;- mean(a$arr_delay &lt; 0)\n  share_late  &lt;- mean(a$late)\n\n  a |&gt;\n    filter(arr_delay &gt;= -60, arr_delay &lt;= 180) |&gt;\n    ggplot(aes(arr_delay, fill = arr_delay &gt; 15)) +\n    geom_histogram(binwidth = 5, boundary = 15, colour = \"white\", linewidth = 0.2) +\n    geom_vline(xintercept = 15, linetype = \"dashed\", colour = \"grey30\") +\n    annotate(\"text\", x = -55, y = Inf, vjust = 1.5, hjust = 0, size = 4.5,\n             label = paste0(pct(share_early), \" arrive\\nearly\")) +\n    annotate(\"text\", x = 60, y = Inf, vjust = 1.5, hjust = 0, size = 4.5,\n             colour = story_accent, fontface = \"bold\",\n             label = paste0(pct(share_late), \" arrive more than\\n15 minutes late\")) +\n    scale_fill_manual(values = c(`FALSE` = story_context, `TRUE` = story_accent)) +\n    scale_x_continuous(breaks = seq(-60, 180, 30),\n                       labels = function(x) paste(x, \"min\")) +\n    scale_y_continuous(labels = scales::label_comma()) +\n    labs(x = \"Arrival compared with schedule\", y = \"Flights\")\n}\n\n# 2. Time of day ---------------------------------------------------------------\nlate_by_hour &lt;- function(d) {\n  arrived(d) |&gt;\n    filter(hour &gt;= 5, hour &lt;= 21) |&gt;\n    group_by(hour) |&gt;\n    summarise(late = mean(late), n = n(), .groups = \"drop\")\n}\n\nplot_by_hour &lt;- function(d) {\n  h &lt;- late_by_hour(d)\n  ends &lt;- filter(h, hour %in% c(6, 21))\n  h |&gt;\n    ggplot(aes(hour, late, fill = hour &lt;= 7)) +\n    geom_col(width = 0.8) +\n    geom_text(data = ends, aes(label = pct(late)), vjust = -0.5,\n              fontface = \"bold\", size = 5) +\n    scale_fill_manual(values = c(`FALSE` = story_context, `TRUE` = story_good)) +\n    scale_x_continuous(breaks = seq(6, 20, 2), labels = hour_label) +\n    scale_y_continuous(labels = pct, expand = expansion(mult = c(0, 0.1))) +\n    labs(x = \"Scheduled departure time\", y = \"Share of flights arriving late\")\n}\n\n# 3. Season --------------------------------------------------------------------\nlate_by_month &lt;- function(d) {\n  arrived(d) |&gt;\n    group_by(month) |&gt;\n    summarise(late = mean(late), .groups = \"drop\")\n}\n\nplot_by_month &lt;- function(d) {\n  late_by_month(d) |&gt;\n    mutate(group = case_when(\n      month %in% c(\"Sep\", \"Oct\", \"Nov\") ~ \"good\",\n      month %in% c(\"Jun\", \"Jul\", \"Dec\") ~ \"bad\",\n      TRUE ~ \"other\"\n    )) |&gt;\n    ggplot(aes(month, late, fill = group)) +\n    geom_col(width = 0.75) +\n    geom_text(aes(label = pct(late)), vjust = -0.5, size = 4) +\n    scale_fill_manual(values = c(good = story_good, bad = story_accent, other = story_context)) +\n    scale_y_continuous(labels = pct, expand = expansion(mult = c(0, 0.1))) +\n    labs(x = NULL, y = \"Share of flights arriving late\")\n}\n\n# 4. Weather -------------------------------------------------------------------\nlate_by_rain &lt;- function(d) {\n  arrived(d) |&gt;\n    filter(!is.na(rain)) |&gt;\n    mutate(condition = if_else(rain, \"Raining at take-off hour\", \"Dry at take-off hour\")) |&gt;\n    group_by(condition, rain) |&gt;\n    summarise(late = mean(late), n = n(), .groups = \"drop\")\n}\n\nplot_rain &lt;- function(d) {\n  late_by_rain(d) |&gt;\n    ggplot(aes(late, reorder(condition, late), fill = rain)) +\n    geom_col(width = 0.6) +\n    geom_text(aes(label = pct(late)), hjust = -0.2, fontface = \"bold\", size = 6) +\n    scale_fill_manual(values = c(`FALSE` = story_context, `TRUE` = story_accent)) +\n    scale_x_continuous(labels = pct, limits = c(0, 0.6), expand = c(0, 0)) +\n    labs(x = \"Share of flights arriving late\", y = NULL) +\n    theme(panel.grid.major.y = element_blank(),\n          panel.grid.major.x = element_line(colour = \"grey90\"))\n}\n\n# 5. Airlines ------------------------------------------------------------------\nlate_by_airline &lt;- function(d, min_flights = 5000) {\n  arrived(d) |&gt;\n    group_by(airline) |&gt;\n    summarise(late = mean(late), n = n(), .groups = \"drop\") |&gt;\n    filter(n &gt;= min_flights) |&gt;\n    mutate(rank = case_when(\n      late &lt; 0.20 ~ \"best\",    # four airlines are tied around 18%\n      late &gt; 0.30 ~ \"worst\",\n      TRUE ~ \"other\"\n    ))\n}\n\nplot_airlines &lt;- function(d) {\n  late_by_airline(d) |&gt;\n    ggplot(aes(late, reorder(airline, -late), colour = rank)) +\n    geom_segment(aes(x = 0, xend = late, yend = reorder(airline, -late)), linewidth = 1) +\n    geom_point(size = 4) +\n    geom_text(aes(label = pct(late)), hjust = -0.5, size = 4) +\n    scale_colour_manual(values = c(best = story_good, worst = story_accent, other = \"grey55\")) +\n    scale_x_continuous(labels = pct, limits = c(0, 0.37), expand = c(0, 0)) +\n    labs(x = \"Share of flights arriving late\", y = NULL) +\n    theme(panel.grid.major.y = element_blank(),\n          panel.grid.major.x = element_line(colour = \"grey90\"))\n}\n\n# 6. Best and worst slots: month x hour ----------------------------------------\nplot_heatmap &lt;- function(d) {\n  arrived(d) |&gt;\n    filter(hour &gt;= 6, hour &lt;= 21) |&gt;\n    group_by(month, hour) |&gt;\n    summarise(late = mean(late), .groups = \"drop\") |&gt;\n    ggplot(aes(hour, forcats::fct_rev(month), fill = late)) +\n    geom_tile(colour = \"white\", linewidth = 0.5) +\n    scale_fill_gradient(low = \"#F4F6F7\", high = story_accent, labels = pct,\n                        name = \"Share late\") +\n    scale_x_continuous(breaks = seq(6, 21, 3), labels = hour_label, expand = c(0, 0)) +\n    labs(x = \"Scheduled departure time\", y = NULL) +\n    theme(legend.position = \"right\", panel.grid = element_blank())\n}"
+  },
+  {
+    "objectID": "appendix.html#overview-of-the-processed-data",
+    "href": "appendix.html#overview-of-the-processed-data",
+    "title": "Appendix: Data and Methods",
+    "section": "Overview of the processed data",
+    "text": "Overview of the processed data\n\n\nShow code\nsource(\"R/theme.R\")\nd &lt;- load_flights()\nknitr::kable(head(d, 8))\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\ndate\nmonth\nweekday\nhour\nairport\nairline\ndest\ndep_delay\narr_delay\nlate\ncancelled\nrain\nvisib\nwind_speed\n\n\n\n\n2013-01-01 05:00:00\nJan\nTue\n5\nNewark\nUnited Air Lines\nIAH\n2\n11\nFALSE\nFALSE\nFALSE\n10\n12.65858\n\n\n2013-01-01 05:00:00\nJan\nTue\n5\nLaGuardia\nUnited Air Lines\nIAH\n4\n20\nTRUE\nFALSE\nFALSE\n10\n14.96014\n\n\n2013-01-01 05:00:00\nJan\nTue\n5\nJFK\nAmerican Airlines\nMIA\n2\n33\nTRUE\nFALSE\nFALSE\n10\n14.96014\n\n\n2013-01-01 05:00:00\nJan\nTue\n5\nJFK\nJetBlue Airways\nBQN\n-1\n-18\nFALSE\nFALSE\nFALSE\n10\n14.96014\n\n\n2013-01-01 06:00:00\nJan\nTue\n6\nLaGuardia\nDelta Air Lines\nATL\n-6\n-25\nFALSE\nFALSE\nFALSE\n10\n16.11092\n\n\n2013-01-01 05:00:00\nJan\nTue\n5\nNewark\nUnited Air Lines\nORD\n-4\n12\nFALSE\nFALSE\nFALSE\n10\n12.65858\n\n\n2013-01-01 06:00:00\nJan\nTue\n6\nNewark\nJetBlue Airways\nFLL\n-5\n19\nTRUE\nFALSE\nFALSE\n10\n11.50780\n\n\n2013-01-01 06:00:00\nJan\nTue\n6\nLaGuardia\nExpressJet Airlines\nIAD\n-3\n-14\nFALSE\nFALSE\nFALSE\n10\n16.11092\n\n\n\n\n\n\n\nShow code\nsummary(select(d, arr_delay, dep_delay, late, cancelled, rain, visib))\n\n\n   arr_delay          dep_delay          late         cancelled      \n Min.   : -86.000   Min.   : -43.00   Mode :logical   Mode :logical  \n 1st Qu.: -17.000   1st Qu.:  -5.00   FALSE:249716    FALSE:328521   \n Median :  -5.000   Median :  -2.00   TRUE :77630     TRUE :8255     \n Mean   :   6.895   Mean   :  12.64   NA's :9430                     \n 3rd Qu.:  14.000   3rd Qu.:  11.00                                  \n Max.   :1272.000   Max.   :1301.00                                  \n NA's   :9430       NA's   :8255                                     \n    rain             visib       \n Mode :logical   Min.   : 0.000  \n FALSE:312218    1st Qu.:10.000  \n TRUE :23002     Median :10.000  \n NA's :1556      Mean   : 9.256  \n                 3rd Qu.:10.000  \n                 Max.   :10.000  \n                 NA's   :1556"
+  },
+  {
+    "objectID": "appendix.html#limitations",
+    "href": "appendix.html#limitations",
+    "title": "Appendix: Data and Methods",
+    "section": "Limitations",
+    "text": "Limitations\n\nOne city, one year. The data covers only departures from New York in 2013. Today’s percentages will differ, although the patterns we show have well-known causes that still apply.\nCorrelation, not causation. We describe when delays happen. Explanations such as the “domino effect” or holiday traffic are plausible, but we did not test them directly.\nFactors overlap. Summer has both more thunderstorms and more holiday travel, and some airlines fly more evening flights than others. We did not separate these effects with a statistical model.\nWeather match by hour. Weather is matched to the scheduled departure hour at the departure airport only; weather at the destination is not included."
+  },
+  {
+    "objectID": "appendix.html#reproducing-this-report",
+    "href": "appendix.html#reproducing-this-report",
+    "title": "Appendix: Data and Methods",
+    "section": "Reproducing this report",
+    "text": "Reproducing this report\n\nInstall Quarto and R with packages nycflights13, ggplot2, dplyr, forcats, scales, knitr and rmarkdown.\nFrom the project root, run Rscript R/01_prepare_data.R.\nThen run quarto render."
+  },
+  {
+    "objectID": "appendix.html#software",
+    "href": "appendix.html#software",
+    "title": "Appendix: Data and Methods",
+    "section": "Software",
+    "text": "Software\n\n\nShow code\nsessionInfo()\n\n\nR version 4.5.1 (2025-06-13 ucrt)\nPlatform: x86_64-w64-mingw32/x64\nRunning under: Windows 11 x64 (build 26300)\n\nMatrix products: default\n  LAPACK version 3.12.1\n\nlocale:\n[1] LC_COLLATE=English_United Kingdom.utf8 \n[2] LC_CTYPE=English_United Kingdom.utf8   \n[3] LC_MONETARY=English_United Kingdom.utf8\n[4] LC_NUMERIC=C                           \n[5] LC_TIME=English_United Kingdom.utf8    \n\ntime zone: Europe/Berlin\ntzcode source: internal\n\nattached base packages:\n[1] stats     graphics  grDevices utils     datasets  methods   base     \n\nother attached packages:\n[1] dplyr_1.1.4   ggplot2_4.0.1\n\nloaded via a namespace (and not attached):\n [1] vctrs_0.6.5        cli_3.6.5          knitr_1.50         rlang_1.1.6       \n [5] xfun_0.54          generics_0.1.4     S7_0.2.1           jsonlite_2.0.0    \n [9] glue_1.8.0         htmltools_0.5.8.1  scales_1.4.0       rmarkdown_2.30    \n[13] grid_4.5.1         evaluate_1.0.5     tibble_3.3.0       fastmap_1.2.0     \n[17] yaml_2.3.10        lifecycle_1.0.4    compiler_4.5.1     RColorBrewer_1.1-3\n[21] pkgconfig_2.0.3    nycflights13_1.0.2 farver_2.1.2       digest_0.6.38     \n[25] R6_2.6.1           tidyselect_1.2.1   pillar_1.11.1      magrittr_2.0.4    \n[29] withr_3.0.2        tools_4.5.1        gtable_0.3.6"
+  },
+  {
+    "objectID": "appendix.html#use-of-ai-tools",
+    "href": "appendix.html#use-of-ai-tools",
+    "title": "Appendix: Data and Methods",
+    "section": "Use of AI tools",
+    "text": "Use of AI tools\nTODO: Per the course AI policy, state briefly which tools you used and for what (e.g. choosing the topic, drafting code, drafting and polishing text)."
+  },
+  {
+    "objectID": "appendix.html#references",
+    "href": "appendix.html#references",
+    "title": "Appendix: Data and Methods",
+    "section": "References",
+    "text": "References\nWickham, H. (2021). nycflights13: Flights that Departed NYC in 2013. R package. https://github.com/tidyverse/nycflights13\nDykes, B. (2019). Effective Data Storytelling: How to Drive Change with Data, Narrative and Visuals. John Wiley & Sons."
+  },
+  {
+    "objectID": "slides.html#the-early-bird-catches-the-plane",
+    "href": "slides.html#the-early-bird-catches-the-plane",
+    "title": "The Early Bird Catches the Plane",
+    "section": "The Early Bird Catches the Plane",
+    "text": "The Early Bird Catches the Plane\nFinal presentation\n\n\nThe early birdcatches the plane\n336,776 flights. One question: when should you fly?\nSyed Tamjeed · Syed Arshan\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nShare of flights arriving late  ·  5 am → 9 pm\n\n\n\n\n0:30 – Presenter: Syed Tamjeed. Everyone in this room has waited at a gate. We asked whether that is bad luck or something you can predict. Introduce the team: “I am Syed Tamjeed, and this is Syed Arshan.” The little bars on the right are already our main result: each bar is one hour of the day."
+  },
+  {
+    "objectID": "slides.html#same-airports.-very-different-odds.",
+    "href": "slides.html#same-airports.-very-different-odds.",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Same airports. Very different odds.",
+    "text": "Same airports. Very different odds.\nOpening / The gap\n\n\nAutumn · 6–7 am\n8%\nof flights arrived more than 15 minutes late\n\n\nSummer & December · 6–8 pm\n47%\nof flights arrived more than 15 minutes late\n\n\n2013 / New York City (JFK, LaGuardia, Newark) · all departing flights\nWhat makes one flight so much more likely to be late than another?\n\n0:45 – Presenter: Syed Tamjeed. Same city, same airports, same year. Only the time slot is different, and the risk of arriving late is about six times higher. That gap is what our story explains."
+  },
+  {
+    "objectID": "slides.html#why-new-york-in-2013",
+    "href": "slides.html#why-new-york-in-2013",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Why New York in 2013?",
+    "text": "Why New York in 2013?\nResearch context\nOne of the busiest air-travel regions in the world, with three large airports and a complete, public record of every flight.\n\n\n120,835\nNewark (EWR)\nNew Jersey · United’s hub\n\n\n111,279\nJFK\nQueens · long-haul and JetBlue\n\n\n104,662\nLaGuardia (LGA)\nQueens · short domestic flights\n\n\nAudience: everyday travellers. No aviation or data-science knowledge needed.\n\n0:45 – Presenter: Syed Tamjeed. Flights departing in 2013 from the three New York airports. We chose it because the data are complete and well documented, and almost everyone has flown from or to a big hub like this. It is one city and one year, not the whole world."
+  },
+  {
+    "objectID": "slides.html#three-questions-guide-the-story",
+    "href": "slides.html#three-questions-guide-the-story",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Three questions guide the story",
+    "text": "Three questions guide the story\nResearch questions\nFrom when you fly, to the conditions around the flight, to the choices you make when booking.\n\n\n01\nTiming\nHow does the risk of a late arrival change over the day?\n\n\n02\nSeason & weather\nWhich months and which weather conditions bring the most delays?\n\n\n03\nAirline & best slot\nHow much does the airline matter, and what is the best and worst time to fly?\n\n\n\n0:45 – Presenter: Syed Tamjeed. Read the three questions briefly. Each of the next slides answers one of them."
+  },
+  {
+    "objectID": "slides.html#behind-the-story-our-data",
+    "href": "slides.html#behind-the-story-our-data",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Behind the story: our data",
+    "text": "Behind the story: our data\nData & methodology\nUS Bureau of Transportation Statistics · via R package nycflights13 · descriptive comparison\n\n\n336,776\nFlights departing New York in 2013\n\n\n16\nAirlines\n\n\nHourly\nWeather at each airport, matched to departure time\n\n\n\n\nWhat counts as “late”\nArriving more than 15 minutes after the scheduled time. This is the official US definition.\nCancelled and diverted flights are left out of the “share late” numbers.\n\n\nComparison rules\nTime of day = scheduled departure hour, the thing you choose when booking.\nAirlines compared only with 5,000+ flights. Rain = any rain at the airport in the departure hour.\n\n\n\n1:00 – Presenter: Syed Tamjeed. One row per flight: scheduled and actual times, airline, airport, plus hourly weather. Explain the 15-minute rule and that we use the scheduled hour because that is what a traveller can choose."
+  },
+  {
+    "objectID": "slides.html#one-in-four-flights-arrives-late",
+    "href": "slides.html#one-in-four-flights-arrives-late",
+    "title": "The Early Bird Catches the Plane",
+    "section": "One in four flights arrives late",
+    "text": "One in four flights arrives late\nOverview / How late?\n\n\n\n\n\n\n\n\n\n\n\n\n\nWhat to notice\n58%\nof flights actually landed early.\n24%\narrived more than 15 minutes late.\n\n\n\n1:00 – Presenter: Syed Tamjeed. Grey = on time or early, red = late. Most flights are fine, but one in four is late and one in twelve is more than an hour late. The question is: can you see it coming?"
+  },
+  {
+    "objectID": "slides.html#delays-pile-up-as-the-day-goes-on",
+    "href": "slides.html#delays-pile-up-as-the-day-goes-on",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Delays pile up as the day goes on",
+    "text": "Delays pile up as the day goes on\nQ1 / Timing\n\n\n\n\n\n\n\n\n\n\n\n\n\nWhat to notice\n11%\nof 6 am flights were late.\n37%\nof 9 pm flights were late: more than three times as many.\n\n\n\n1:15 – Presenter: Syed Tamjeed. This is our strongest pattern. A likely reason is a domino effect: one plane flies several trips a day, and a delay on an early trip carries over to the next. The first flight of the morning starts fresh. This is a description, not a proven cause."
+  },
+  {
+    "objectID": "slides.html#autumn-is-the-calmest-season",
+    "href": "slides.html#autumn-is-the-calmest-season",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Autumn is the calmest season",
+    "text": "Autumn is the calmest season\nQ2 / Season\n\n\n\n\n\n\n\n\n\n\n\n\n\nWhat to notice\n13%\nSeptember: the best month of the year.\n33%\nDecember: the worst, just ahead of June and July.\n\n\n\n1:00 – Presenter: Syed Tamjeed. The bad months are holiday months with difficult weather: summer thunderstorms, winter snow. Autumn has neither. Then hand over: “Arshan will show what weather and airlines add.”"
+  },
+  {
+    "objectID": "slides.html#rain-more-than-doubles-the-risk",
+    "href": "slides.html#rain-more-than-doubles-the-risk",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Rain more than doubles the risk",
+    "text": "Rain more than doubles the risk\nQ2 / Weather\n\n\n\n\n\n\n\n\n\n\n\n\n\nWhat to notice\n22%\nlate when it was dry at take-off.\n48%\nlate when it was raining. Fog is just as bad (48%).\n\n\n\n1:00 – Presenter: Syed Arshan. Weather explains part of the seasonal pattern. You can’t book the weather, but you can plan extra time when the forecast is bad."
+  },
+  {
+    "objectID": "slides.html#your-airline-matters-but-less-than-your-clock",
+    "href": "slides.html#your-airline-matters-but-less-than-your-clock",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Your airline matters, but less than your clock",
+    "text": "Your airline matters, but less than your clock\nQ3 / Airline\n\n\n\n\n\n\n\n\n\n\n\n\n\nWhat to notice\n18%\nUS Airways, Virgin America, Delta and American.\n31%\nExpressJet, a regional airline. Still a smaller gap than 6 am vs 9 pm.\n\n\n\n1:00 – Presenter: Syed Arshan. The airlines at the bottom are regional airlines that often fly under a bigger airline’s brand, so the name on the ticket may not be who flies the plane."
+  },
+  {
+    "objectID": "slides.html#summer-evenings-are-the-riskiest-slot",
+    "href": "slides.html#summer-evenings-are-the-riskiest-slot",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Summer evenings are the riskiest slot",
+    "text": "Summer evenings are the riskiest slot\nQ3 / Best and worst slot\n\n\n\n\n\n\n\n\n\n\n\n\n\nWhat to notice\n8%\nAutumn mornings (6–7 am, Sep–Nov).\n47%\nSummer and December evenings (6–8 pm).\n\n\n\n1:15 – Presenter: Syed Arshan. This combines Q1 and Q2. Point at the pale corner at the bottom left (autumn mornings) and the dark red block in the middle right (summer evenings). About a six-fold difference."
+  },
+  {
+    "objectID": "slides.html#live-demo-explore-it-yourself",
+    "href": "slides.html#live-demo-explore-it-yourself",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Live demo: explore it yourself",
+    "text": "Live demo: explore it yourself\nInteractive dashboard / Live demo\n\n\n\n\n\n\n\n\n\n\n\n\n\nLive demo\nOpen the interactive dashboard and pick an airport and an airline yourself.\nOpen dashboard ↗\nTry it\nDelta vs. ExpressJet: the early-morning advantage is there for every airline.\n\n\n\n1:15 – Presenter: Syed Arshan. Click “Open dashboard”. Pick Delta, then ExpressJet: the morning-to-evening pattern holds for every airline. Then switch airports. If the demo fails, stay on this slide: the chart is the static backup and shows the same pattern at each airport. Practise with the projector first."
+  },
+  {
+    "objectID": "slides.html#what-have-we-learned",
+    "href": "slides.html#what-have-we-learned",
+    "title": "The Early Bird Catches the Plane",
+    "section": "What have we learned?",
+    "text": "What have we learned?\nAnswers / Synthesis\nThe three questions lead to one simple rule: the earlier and calmer the slot, the better.\n\n\nQ1\nTiming matters most\nLate arrivals rise from 11% at 6 am to 37% at 9 pm, because delays build up during the day.\n\n\nQ2\nSeason and weather add risk\nSeptember is calmest (13%), December worst (33%). Rain more than doubles the risk.\n\n\nQ3\nAirline helps, slot decides\nAirlines range from 18% to 31% late, but the best slot vs. the worst slot is 8% vs. 47%.\n\n\n\n1:00 – Presenter: Syed Arshan. Answer each question directly, in one sentence."
+  },
+  {
+    "objectID": "slides.html#what-our-data-can-and-cannot-tell-us",
+    "href": "slides.html#what-our-data-can-and-cannot-tell-us",
+    "title": "The Early Bird Catches the Plane",
+    "section": "What our data can, and cannot, tell us",
+    "text": "What our data can, and cannot, tell us\nInterpretation / Limitations\nHonest limits make the findings more useful, not less.\n\n\nOne city, one year\nOnly flights from New York in 2013. Exact percentages will be different today.\n\n\nDescription, not cause\nWe show when delays happen. Reasons like the domino effect are likely, but not tested.\n\n\nOverlapping factors\nSummer has both storms and holiday traffic; some airlines fly more evening flights. We did not separate them.\n\n\nDeparture weather only\nWeather is matched at the departure airport only, not at the destination.\n\n\n\n0:45 – Presenter: Syed Arshan. State these clearly. They don’t weaken the main message, because the time-of-day pattern is very large and appears for every airline and airport."
+  },
+  {
+    "objectID": "slides.html#book-the-first-flight-of-the-day.",
+    "href": "slides.html#book-the-first-flight-of-the-day.",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Book the first flight of the day.",
+    "text": "Book the first flight of the day.\nClosing / Key message\nBook the firstflight of the day.\nFly early. Fly in autumn. Plan a buffer for rain, summer and December.\n\n\nData & reproducibility\nUS Bureau of Transportation Statistics, via R package nycflights13 (Wickham, 2021) Project repository: TODO github.com/your-org/your-repo Contact: Tsyed@constructor.university · Asyed@constructor.university\nSyed Tamjeed · Syed Arshan\n\nThank you.\n\n\n0:45 – Presenter: Syed Arshan. Repeat the one message: if you can, book the first flight of the day. Point to the website for the full report and the interactive dashboard. Thank the audience."
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "The Early Bird Catches the Plane",
+    "section": "",
+    "text": "Nobody likes waiting at the gate. We looked at all 336,000 flights that left New York City in 2013 to find out when delays happen, and how much you can avoid them just by choosing the right time to fly.\nWho is this for? Anyone who books flights and would rather not spend their holiday at the airport."
+  },
+  {
+    "objectID": "index.html#read-watch-explore",
+    "href": "index.html#read-watch-explore",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Read, watch, explore",
+    "text": "Read, watch, explore\n\n\n📄 Report\nThe full story with all the charts.\n\n\n💬 Slides\nThe story as we presented it in class.\n\n\n📊 Explore\nChoose your airport and airline and see when their flights ran late."
+  },
+  {
+    "objectID": "index.html#the-data",
+    "href": "index.html#the-data",
+    "title": "The Early Bird Catches the Plane",
+    "section": "The data",
+    "text": "The data\nEvery domestic flight that departed from JFK, LaGuardia or Newark in 2013, with its scheduled and actual times, plus hourly weather at each airport. The data comes from the US Bureau of Transportation Statistics. Technical details are in the Appendix."
+  },
+  {
+    "objectID": "report.html",
+    "href": "report.html",
+    "title": "The Early Bird Catches the Plane",
+    "section": "",
+    "text": "You booked the flight months ago, you rushed through security, and then the board flips to DELAYED. We wanted to find out whether that is just bad luck or whether you can see it coming.\nWe looked at every one of the 336,776 flights that left New York City’s three big airports (JFK, LaGuardia and Newark) in 2013. Most of them were fine: 58% actually landed early. But 24% arrived more than 15 minutes late, which is the official line between “on time” and “late”. About one flight in twelve (8%) was more than an hour late, and 8,255 flights never took off at all.\n\n\n\n\n\n\n\n\nFigure 1: Data: US Bureau of Transportation Statistics via R package nycflights13. All flights departing New York City (JFK, LGA, EWR) in 2013.\n\n\n\n\n\nSo delays are common, but they are not spread evenly. Three simple choices make a big difference: what time you fly, which month you fly, and, to a lesser degree, which airline you book."
+  },
+  {
+    "objectID": "report.html#everyone-has-waited-at-a-gate",
+    "href": "report.html#everyone-has-waited-at-a-gate",
+    "title": "The Early Bird Catches the Plane",
+    "section": "",
+    "text": "You booked the flight months ago, you rushed through security, and then the board flips to DELAYED. We wanted to find out whether that is just bad luck or whether you can see it coming.\nWe looked at every one of the 336,776 flights that left New York City’s three big airports (JFK, LaGuardia and Newark) in 2013. Most of them were fine: 58% actually landed early. But 24% arrived more than 15 minutes late, which is the official line between “on time” and “late”. About one flight in twelve (8%) was more than an hour late, and 8,255 flights never took off at all.\n\n\n\n\n\n\n\n\nFigure 1: Data: US Bureau of Transportation Statistics via R package nycflights13. All flights departing New York City (JFK, LGA, EWR) in 2013.\n\n\n\n\n\nSo delays are common, but they are not spread evenly. Three simple choices make a big difference: what time you fly, which month you fly, and, to a lesser degree, which airline you book."
+  },
+  {
+    "objectID": "report.html#delays-pile-up-as-the-day-goes-on",
+    "href": "report.html#delays-pile-up-as-the-day-goes-on",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Delays pile up as the day goes on",
+    "text": "Delays pile up as the day goes on\nThis is the strongest pattern in the data. Only 11% of flights scheduled to leave at 6 am arrived late. By 9 pm that share has climbed to 37%, more than three times as many.\n\n\n\n\n\n\n\n\nFigure 2: Data: US Bureau of Transportation Statistics via R package nycflights13. All flights departing New York City (JFK, LGA, EWR) in 2013.\n\n\n\n\n\nA likely reason is a domino effect. A plane flies several trips a day. If its first trip is late, the next one starts late too, and small delays add up through the day. The first flight of the morning starts with a clean slate: the plane has usually been parked at the airport overnight.\n\nIf you can, book the first flight of the day."
+  },
+  {
+    "objectID": "report.html#summer-and-december-are-the-worst-months-autumn-is-the-best",
+    "href": "report.html#summer-and-december-are-the-worst-months-autumn-is-the-best",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Summer and December are the worst months, autumn is the best",
+    "text": "Summer and December are the worst months, autumn is the best\nThe month you travel matters almost as much as the hour. In September only 13% of flights were late. In June, July and December almost one in three were.\n\n\n\n\n\n\n\n\nFigure 3: Data: US Bureau of Transportation Statistics via R package nycflights13. All flights departing New York City (JFK, LGA, EWR) in 2013.\n\n\n\n\n\nThe bad months are the ones when many people go on holiday, and also the ones with difficult weather: thunderstorms in the summer, snow and ice in December. Autumn has neither school holidays nor storms."
+  },
+  {
+    "objectID": "report.html#rain-more-than-doubles-the-risk",
+    "href": "report.html#rain-more-than-doubles-the-risk",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Rain more than doubles the risk",
+    "text": "Rain more than doubles the risk\nWeather explains part of the seasonal pattern. When it was raining at the airport in the hour the flight was due to leave, 48% of flights arrived late, compared with 22% in dry weather. Fog is just as bad: when you could see less than two miles, 48% of flights were late.\n\n\n\n\n\n\n\n\nFigure 4: Data: US Bureau of Transportation Statistics via R package nycflights13. All flights departing New York City (JFK, LGA, EWR) in 2013.\n\n\n\n\n\nYou cannot book the weather, of course. But it is a good reason to leave extra time when the forecast looks bad."
+  },
+  {
+    "objectID": "report.html#your-airline-matters-but-less-than-your-clock",
+    "href": "report.html#your-airline-matters-but-less-than-your-clock",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Your airline matters, but less than your clock",
+    "text": "Your airline matters, but less than your clock\nAmong the ten airlines with more than 5,000 flights from New York, four (US Airways, Virgin America, Delta and American) were late on about 18% of flights. ExpressJet was late on 31%.\n\n\n\n\n\n\n\n\nFigure 5: Data: US Bureau of Transportation Statistics via R package nycflights13. All flights departing New York City (JFK, LGA, EWR) in 2013.\n\n\n\n\n\nThe gap between the best and the worst airline is large, but it is smaller than the gap between a 6 am and a 9 pm flight. Note that the airlines near the bottom (ExpressJet, Envoy, Endeavor) are regional airlines. They often fly smaller planes under the brand of a bigger airline, so the name on your ticket may not tell you who flies the plane."
+  },
+  {
+    "objectID": "report.html#putting-it-together-pick-your-slot",
+    "href": "report.html#putting-it-together-pick-your-slot",
+    "title": "The Early Bird Catches the Plane",
+    "section": "Putting it together: pick your slot",
+    "text": "Putting it together: pick your slot\nWhen we combine month and hour, the difference becomes dramatic. Early-morning flights (6–7 am) in September, October and November were late only 8% of the time. Evening flights (6–8 pm) in June, July and December were late 47% of the time.\n\n\n\n\n\n\n\n\nFigure 6: Data: US Bureau of Transportation Statistics via R package nycflights13. All flights departing New York City (JFK, LGA, EWR) in 2013.\n\n\n\n\n\nThe day of the week makes a smaller difference: Saturday was the best day (17% late) and Thursday the worst (28%)."
+  },
+  {
+    "objectID": "report.html#what-this-means-for-your-next-trip",
+    "href": "report.html#what-this-means-for-your-next-trip",
+    "title": "The Early Bird Catches the Plane",
+    "section": "What this means for your next trip",
+    "text": "What this means for your next trip\nIf you want to arrive on time:\n\nFly early. A flight before 8 am is about three times less likely to be late than one in the evening.\nFly in autumn if you can. September to November is the calmest season.\nPlan a buffer in bad weather, and when the stakes are high (a wedding, a connection, a cruise), in summer and December.\nCheck the airline’s record, but don’t pay much extra for it: time of day matters more.\n\nThese numbers are from one city and one year (2013), so exact percentages will be different today. But the reasons behind them, such as the domino effect during the day and holiday and storm seasons, have not gone away."
+  },
+  {
+    "objectID": "report.html#about-this-story",
+    "href": "report.html#about-this-story",
+    "title": "The Early Bird Catches the Plane",
+    "section": "About this story",
+    "text": "About this story\n\nData: US Bureau of Transportation Statistics and hourly weather records, as provided in the R package nycflights13. Methods and code: see the Appendix."
+  }
+]

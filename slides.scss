@@ -1,0 +1,224 @@
+/*-- scss:defaults --*/
+$navy:      #14213D;   // dark slides
+$navy-card: #1F2E4F;   // cards on dark slides
+$ink:       #15253A;   // headings on light slides
+$muted:     #52627A;   // subtitles, captions
+$good:      #2A7F86;   // on time (teal)  — same as charts
+$bad:       #C8553D;   // late (red)      — same as charts
+$tint:      #E8F1F2;   // light teal panels
+$line:      #D5DEE3;
+
+$body-bg: #FFFFFF;
+$body-color: $ink;
+$font-family-sans-serif: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+$presentation-font-size-root: 22px;
+$presentation-heading-font: Arial, "Helvetica Neue", Helvetica, sans-serif;
+$presentation-heading-color: $ink;
+$presentation-heading-font-weight: 700;
+$presentation-h2-font-size: 46px;
+$link-color: $good;
+
+/*-- scss:rules --*/
+
+// ---------- frame shared by every slide ----------
+.reveal .slides section {
+  padding: 0 !important;
+  height: 720px;
+  box-sizing: border-box;
+  text-align: left;
+}
+.reveal .slides section > h2 {
+  position: absolute; top: 72px; left: 56px; right: 56px;
+  margin: 0; line-height: 1.1; letter-spacing: -0.5px;
+}
+.reveal .kicker {
+  position: absolute; top: 24px; left: 40px;
+  font: 700 15px/1 Arial, sans-serif; letter-spacing: 3px; text-transform: uppercase;
+  color: $good;
+}
+.reveal .slide-number {
+  top: 24px; right: 40px; bottom: auto; background: none;
+  font-size: 13px; color: $muted;
+}
+.reveal .footer {
+  left: 40px !important; right: 40px !important; bottom: 10px !important;
+  text-align: left !important; padding-top: 8px;
+  border-top: 1px solid $line;
+  font-size: 10.5px !important; letter-spacing: 1px; text-transform: uppercase; color: $muted;
+}
+.reveal .subtitle {
+  position: absolute; top: 150px; left: 56px; right: 56px;
+  font-size: 21px; color: $muted;
+}
+.reveal .label {
+  display: block; font: 700 14px/1.2 Arial, sans-serif; letter-spacing: 2.5px;
+  text-transform: uppercase; color: $good;
+}
+.reveal .small { display: block; font-size: 17px; line-height: 1.35; color: $ink; }
+.reveal .body  { display: block; font-size: 18px; line-height: 1.4; color: $ink; margin-top: 12px; }
+.reveal .head  { display: block; font: 700 24px/1.2 Arial, sans-serif; color: $ink; }
+.reveal p { margin: 0; }
+
+// ---------- dark slides (title, opening, closing) ----------
+.reveal.has-dark-background .footer { color: #9FB0C8; border-top-color: #33456B; }
+.reveal.has-dark-background .slide-number { color: #9FB0C8; }
+.reveal .slides section.dark,
+.reveal .slides section.dark h1,
+.reveal .slides section.dark h2,
+.reveal .slides section.dark h3 { color: #FFFFFF; }
+.reveal .slides section.dark .kicker { color: #A8D5D1; }
+.reveal .slides section.dark .label  { color: #A8D5D1; }
+.reveal .slides section.dark .small  { color: #C9D4E3; }
+
+// Title slide
+.reveal .title-slide-custom > h2 { display: none; }
+.reveal .title-grid {
+  position: absolute; top: 120px; left: 56px; right: 56px; bottom: 70px;
+  display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; align-items: center;
+}
+.reveal .title-text .bigtitle {
+  display: block; color: #FFFFFF; font-weight: 700; font-family: Arial, sans-serif;
+  font-size: 72px; line-height: 1.05; margin: 0 0 32px; padding-left: 28px;
+  border-left: 10px solid #E9A23B;
+  text-transform: none; letter-spacing: -1px;
+}
+.reveal .lead { display: block; font-size: 26px; color: #CFE3E8; margin-bottom: 40px; padding-left: 38px; }
+.reveal .names { display: block; font-size: 19px; color: #FFFFFF; padding-left: 38px; }
+.reveal .motif {
+  height: 300px; display: flex; align-items: flex-end; gap: 6px;
+}
+.reveal .motif .bar { flex: 1; border-radius: 3px 3px 0 0; }
+.reveal .motif-cap { margin-top: 12px; font-size: 13px; letter-spacing: 1px; color: #9FB0C8; text-transform: uppercase; }
+
+// Opening "gap" slide
+.reveal .stat-row {
+  position: absolute; top: 220px; left: 56px; right: 56px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 22px;
+}
+.reveal .stat-card {
+  background: $navy-card; border-radius: 10px; padding: 30px 30px 34px;
+}
+.reveal .stat-card .big { font-size: 92px; margin: 14px 0 8px; }
+.reveal .big {
+  display: block; font: 700 64px/1 Arial, sans-serif; color: $ink; margin: 18px 0 8px;
+}
+.reveal .big.good { color: $good; }
+.reveal .big.bad  { color: $bad; }
+.reveal .dark .big.good { color: #5CC8BE; }
+.reveal .dark .big.bad  { color: #F08A6C; }
+.reveal .source {
+  position: absolute; top: 520px; left: 60px; font-size: 15px; color: #C9D4E3;
+}
+.reveal .slides section.dark > h3 {
+  position: absolute; top: 575px; left: 56px; right: 56px; margin: 0;
+  font: 700 30px/1.2 Arial, sans-serif; text-transform: none;
+}
+
+// Closing slide
+.reveal .closing > h2 { display: none; }
+.reveal .closing .bigtitle {
+  display: block; color: #FFFFFF; font-weight: 700; font-family: Arial, sans-serif;
+  position: absolute; top: 100px; left: 56px; margin: 0;
+  font-size: 80px; line-height: 1.05; text-transform: none; letter-spacing: -1px;
+}
+.reveal .closing .lead {
+  position: absolute; top: 340px; left: 56px; padding: 0; font-weight: 700; color: #A8D5D1;
+}
+.reveal .closing-foot {
+  position: absolute; left: 56px; right: 56px; bottom: 50px;
+  border-top: 2px solid #33456B; padding-top: 20px;
+  display: flex; justify-content: space-between; align-items: flex-end;
+  font-size: 17px; color: #E3EAF3; line-height: 1.5;
+}
+.reveal .closing-foot .names { padding: 0; margin-top: 10px; font-weight: 700; }
+.reveal .thanks { font: 700 26px Arial, sans-serif; color: #A8D5D1; }
+
+// ---------- light card slides ----------
+.reveal .card-row {
+  position: absolute; left: 56px; right: 56px;
+  display: grid; gap: 18px;
+}
+.reveal .card-row.three { grid-template-columns: repeat(3, 1fr); top: 205px; }
+.reveal .card-row.two   { grid-template-columns: repeat(2, 1fr); top: 380px; }
+.reveal .card-row.three.compact { top: 205px; }
+.reveal .card-row.three.compact .card { padding: 20px 24px; }
+.reveal .card-row.two.limits { top: 215px; }
+.reveal .card {
+  background: #FFFFFF; border-radius: 10px; padding: 26px 26px 30px;
+  box-shadow: 0 1px 3px rgba(20, 33, 61, 0.08);
+}
+.reveal section:not([data-background-color]) .card { background: #F2F5F7; box-shadow: none; }
+.reveal .card.highlight { background: $tint !important; }
+.reveal .card.tint { background: $tint !important; }
+.reveal .card.tint .head { color: $good; }
+.reveal .num { display: block; font: 700 46px/1 Arial, sans-serif; color: $good; margin-bottom: 14px; }
+.reveal .card .label + .small { margin-top: 8px; color: $muted; }
+.reveal .qnum { display: block; font: 700 60px/1 Arial, sans-serif; color: $good; margin-bottom: 26px; }
+.reveal .questions .card { min-height: 340px; }
+.reveal .questions .label { margin-bottom: 20px; }
+.reveal .question { display: block; font: 700 27px/1.25 Arial, sans-serif; color: $ink; }
+.reveal .audience {
+  position: absolute; top: 470px; left: 56px; right: 56px;
+  font-size: 20px; color: $ink;
+}
+
+// Synthesis rows
+.reveal .answer-list {
+  position: absolute; top: 210px; left: 56px; right: 56px;
+  display: grid; gap: 16px;
+}
+.reveal .answer {
+  display: grid; grid-template-columns: 90px 1fr 1.25fr; align-items: center; gap: 20px;
+  background: #FFFFFF; border-radius: 10px; padding: 22px 28px;
+}
+.reveal .answer .qnum { font-size: 40px; margin: 0; }
+.reveal .answer .body { margin: 0; color: $muted; }
+
+// ---------- chart slides ----------
+.reveal .chart-slide > h2 { display: none; }   // the chart title carries the message
+.reveal .chart-grid {
+  position: absolute; top: 64px; left: 48px; right: 36px; bottom: 56px;
+  display: grid; grid-template-columns: 1fr 255px; gap: 26px;
+}
+.reveal .chart { display: flex; align-items: center; }
+.reveal .chart img { width: 100%; height: auto; max-height: 590px; object-fit: contain; margin: 0; }
+.reveal .notice {
+  background: $tint; border-radius: 10px; padding: 30px 24px;
+}
+.reveal .notice .label { margin-bottom: 6px; }
+.reveal .notice .big { font-size: 46px; margin: 28px 0 10px; }
+
+// Live demo
+.reveal .demo-frame {
+  position: absolute; top: 72px; left: 56px; right: 56px; height: 520px;
+  border: 1px solid $line; border-radius: 10px; overflow: hidden;
+}
+.reveal .demo-frame iframe { width: 100%; height: 100%; border: 0; }
+.reveal .demo-tip {
+  position: absolute; top: 608px; left: 56px; right: 56px;
+  background: $tint; border-radius: 8px; padding: 10px 18px; font-size: 18px; color: $ink;
+}
+
+// ---------- polish ----------
+.reveal .answer .head { font-size: 26px; }
+.reveal .answer .body { font-size: 20px; }
+.reveal .answer { padding: 26px 30px; }
+.reveal .limits .head { font-size: 26px; }
+.reveal .limits .body { font-size: 20px; }
+.reveal .limits .card { min-height: 165px; }
+.reveal .card-row.three:not(.questions):not(.compact) .card { padding: 34px 30px 38px; }
+.reveal .card-row.three:not(.questions):not(.compact) .num { font-size: 56px; }
+.reveal .audience { top: 450px; font-size: 22px; }
+// Dashboard demo: render it larger, then scale down to fit the frame
+.reveal .demo-frame iframe {
+  width: 125%; height: 125%;
+  transform: scale(0.8); transform-origin: 0 0;
+}
+.reveal .demo-text { margin-top: 18px; }
+.reveal .demo-label { margin-top: 44px; margin-bottom: 10px; }
+.reveal a.demo-button {
+  display: inline-block; margin-top: 22px; padding: 12px 22px;
+  background: $good; color: #FFFFFF; border-radius: 8px;
+  font: 700 18px Arial, sans-serif; text-decoration: none;
+}
+.reveal a.demo-button:hover { background: darken($good, 8%); }

@@ -1,0 +1,36 @@
+---
+title: "The Early Bird Catches the Plane"
+subtitle: "An early-morning flight in autumn is six times less likely to be late than an evening flight in summer"
+author:
+  - name: Syed Tamjeed
+    email: Tsyed@constructor.university
+  - name: Syed Arshan
+    email: Asyed@constructor.university
+date: today
+toc: false
+---
+
+Nobody likes waiting at the gate. We looked at all 336,000 flights that left New York City in 2013 to find out when delays happen, and how much you can avoid them just by choosing the right time to fly.
+
+**Who is this for?** Anyone who books flights and would rather not spend their holiday at the airport.
+
+## Read, watch, explore
+
+::: {.grid}
+::: {.g-col-12 .g-col-md-4}
+### 📄 [Report](report.qmd)
+The full story with all the charts.
+:::
+::: {.g-col-12 .g-col-md-4}
+### 💬 [Slides](slides.qmd)
+The story as we presented it in class.
+:::
+::: {.g-col-12 .g-col-md-4}
+### 📊 [Explore](dashboard.qmd)
+Choose your airport and airline and see when their flights ran late.
+:::
+:::
+
+## The data
+
+Every domestic flight that departed from JFK, LaGuardia or Newark in 2013, with its scheduled and actual times, plus hourly weather at each airport. The data comes from the US Bureau of Transportation Statistics. Technical details are in the [Appendix](appendix.qmd).

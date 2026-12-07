@@ -1,0 +1,83 @@
+---
+title: "Appendix: Data and Methods"
+execute:
+  echo: true          # code is shown here, but folded
+format:
+  html:
+    code-fold: true
+    code-summary: "Show code"
+---
+
+This page is for readers who want the technical details. The story itself is in the [Report](report.qmd).
+
+## Data source
+
+- **Flights:** all 336,776 domestic flights that departed from JFK, LaGuardia (LGA) and Newark (EWR) in 2013. Source: US Bureau of Transportation Statistics (BTS), *On-Time Performance* data.
+- **Weather:** hourly observations at the three airports (ASOS weather stations).
+- Both tables come in the R package **nycflights13** (Wickham, 2021), version `r packageVersion("nycflights13")`, which is released under the CC0 licence.
+- Unit of observation: one scheduled flight.
+
+## Definitions
+
+- **Late:** arrived more than 15 minutes after the scheduled arrival time. This is the definition the US Department of Transportation uses for on-time statistics.
+- **Cancelled:** no recorded departure time (`r scales::comma(sum(is.na(nycflights13::flights$dep_time)))` flights). Cancelled and diverted flights (no arrival delay) are excluded from all "share late" figures.
+- **Time of day:** the *scheduled* departure hour, which is what a traveller can choose when booking.
+- **Rain:** precipitation above zero recorded at the departure airport in the scheduled departure hour.
+- **Airlines:** only airlines with at least 5,000 arrived flights are compared, so that small airlines with few flights do not show random extremes.
+
+## Data preparation
+
+All cleaning happens in `R/01_prepare_data.R`, which writes `data/processed/flights_clean.rds`:
+
+```{r}
+#| file: R/01_prepare_data.R
+#| eval: false
+```
+
+The charts are built with functions in `R/charts.R`, which the report, the slides and the dashboard all use:
+
+```{r}
+#| file: R/charts.R
+#| eval: false
+```
+
+## Overview of the processed data
+
+```{r}
+source("R/theme.R")
+d <- load_flights()
+knitr::kable(head(d, 8))
+```
+
+```{r}
+summary(select(d, arr_delay, dep_delay, late, cancelled, rain, visib))
+```
+
+## Limitations
+
+- **One city, one year.** The data covers only departures from New York in 2013. Today's percentages will differ, although the patterns we show have well-known causes that still apply.
+- **Correlation, not causation.** We describe when delays happen. Explanations such as the "domino effect" or holiday traffic are plausible, but we did not test them directly.
+- **Factors overlap.** Summer has both more thunderstorms and more holiday travel, and some airlines fly more evening flights than others. We did not separate these effects with a statistical model.
+- **Weather match by hour.** Weather is matched to the scheduled departure hour at the departure airport only; weather at the destination is not included.
+
+## Reproducing this report
+
+1. Install [Quarto](https://quarto.org) and R with packages `nycflights13`, `ggplot2`, `dplyr`, `forcats`, `scales`, `knitr` and `rmarkdown`.
+2. From the project root, run `Rscript R/01_prepare_data.R`.
+3. Then run `quarto render`.
+
+## Software
+
+```{r}
+sessionInfo()
+```
+
+## Use of AI tools
+
+TODO: Per the course AI policy, state briefly which tools you used and for what (e.g. choosing the topic, drafting code, drafting and polishing text).
+
+## References
+
+Wickham, H. (2021). *nycflights13: Flights that Departed NYC in 2013*. R package. <https://github.com/tidyverse/nycflights13>
+
+Dykes, B. (2019). *Effective Data Storytelling: How to Drive Change with Data, Narrative and Visuals.* John Wiley & Sons.

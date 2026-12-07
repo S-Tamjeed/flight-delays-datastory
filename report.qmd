@@ -1,0 +1,140 @@
+---
+title: "The Early Bird Catches the Plane"
+subtitle: "What 336,000 flights out of New York tell us about when to fly if you hate waiting"
+author:
+  - name: Syed Tamjeed
+    email: Tsyed@constructor.university
+  - name: Syed Arshan
+    email: Asyed@constructor.university
+date: today
+---
+
+```{r}
+#| label: setup
+source("R/charts.R")
+d <- load_flights()
+a <- arrived(d)
+
+# Key numbers used in the text
+k <- list(
+  n_flights   = scales::comma(nrow(d)),
+  share_late  = pct(mean(a$late)),
+  share_early = pct(mean(a$arr_delay < 0)),
+  share_hour  = pct(mean(a$arr_delay > 60)),
+  cancelled   = scales::comma(sum(d$cancelled)),
+  best_slot   = pct(mean(filter(a, hour %in% 6:7, month %in% c("Sep", "Oct", "Nov"))$late)),
+  worst_slot  = pct(mean(filter(a, hour %in% 18:20, month %in% c("Jun", "Jul", "Dec"))$late)),
+  sat         = pct(mean(filter(a, weekday == "Sat")$late)),
+  thu         = pct(mean(filter(a, weekday == "Thu")$late)),
+  fog         = pct(mean(filter(a, visib < 2)$late))
+)
+r <- late_by_rain(d)
+h <- late_by_hour(d)
+```
+
+## Everyone has waited at a gate
+
+You booked the flight months ago, you rushed through security, and then the board flips to *DELAYED*. We wanted to find out whether that is just bad luck or whether you can see it coming.
+
+We looked at every one of the **`r k$n_flights` flights** that left New York City's three big airports (JFK, LaGuardia and Newark) in 2013. Most of them were fine: **`r k$share_early` actually landed early**. But **`r k$share_late` arrived more than 15 minutes late**, which is the official line between "on time" and "late". About one flight in twelve (`r k$share_hour`) was more than an hour late, and `r k$cancelled` flights never took off at all.
+
+```{r}
+#| label: fig-distribution
+#| fig-cap: !expr source_caption
+plot_delay_distribution(d) +
+  labs(title    = "Most flights land early, but there is a long tail of late ones",
+       subtitle = "Number of flights by how many minutes early or late they arrived (cut at -60 and +180 minutes)")
+```
+
+So delays are common, but they are not spread evenly. Three simple choices make a big difference: **what time** you fly, **which month** you fly, and, to a lesser degree, **which airline** you book.
+
+## Delays pile up as the day goes on
+
+This is the strongest pattern in the data. Only **`r pct(h$late[h$hour == 6])`** of flights scheduled to leave at 6 am arrived late. By 9 pm that share has climbed to **`r pct(h$late[h$hour == 21])`**, more than three times as many.
+
+```{r}
+#| label: fig-hour
+#| fig-cap: !expr source_caption
+plot_by_hour(d) +
+  labs(title    = "Flights leaving before 8 am are the most reliable",
+       subtitle = "Share of flights arriving more than 15 minutes late, by scheduled departure time")
+```
+
+A likely reason is a domino effect. A plane flies several trips a day. If its first trip is late, the next one starts late too, and small delays add up through the day. The first flight of the morning starts with a clean slate: the plane has usually been parked at the airport overnight.
+
+::: {.insight}
+If you can, book the first flight of the day.
+:::
+
+## Summer and December are the worst months, autumn is the best
+
+The month you travel matters almost as much as the hour. In **September only `r pct(late_by_month(d)$late[9])`** of flights were late. In **June, July and December almost one in three** were.
+
+```{r}
+#| label: fig-month
+#| fig-cap: !expr source_caption
+plot_by_month(d) +
+  labs(title    = "Autumn is the calmest time to fly; summer and December are the busiest",
+       subtitle = "Share of flights arriving more than 15 minutes late, by month (2013)")
+```
+
+The bad months are the ones when many people go on holiday, and also the ones with difficult weather: thunderstorms in the summer, snow and ice in December. Autumn has neither school holidays nor storms.
+
+## Rain more than doubles the risk
+
+Weather explains part of the seasonal pattern. When it was raining at the airport in the hour the flight was due to leave, **`r pct(r$late[r$rain])`** of flights arrived late, compared with **`r pct(r$late[!r$rain])`** in dry weather. Fog is just as bad: when you could see less than two miles, `r k$fog` of flights were late.
+
+```{r}
+#| label: fig-rain
+#| fig-cap: !expr source_caption
+#| fig-height: 2.8
+plot_rain(d) +
+  labs(title    = "In rain, almost half of all flights are late",
+       subtitle = "Share of flights more than 15 min late, by weather at take-off")
+```
+
+You cannot book the weather, of course. But it is a good reason to leave extra time when the forecast looks bad.
+
+## Your airline matters, but less than your clock
+
+Among the ten airlines with more than 5,000 flights from New York, four (US Airways, Virgin America, Delta and American) were late on about **18%** of flights. ExpressJet was late on **31%**.
+
+```{r}
+#| label: fig-airline
+#| fig-cap: !expr source_caption
+plot_airlines(d) +
+  labs(title    = "Four airlines share the best record; ExpressJet is at the bottom",
+       subtitle = "Share of flights arriving more than 15 minutes late, airlines with 5,000+ flights")
+```
+
+The gap between the best and the worst airline is large, but it is smaller than the gap between a 6 am and a 9 pm flight. Note that the airlines near the bottom (ExpressJet, Envoy, Endeavor) are regional airlines. They often fly smaller planes under the brand of a bigger airline, so the name on your ticket may not tell you who flies the plane.
+
+## Putting it together: pick your slot
+
+When we combine month and hour, the difference becomes dramatic. Early-morning flights (6–7 am) in September, October and November were late only **`r k$best_slot`** of the time. Evening flights (6–8 pm) in June, July and December were late **`r k$worst_slot`** of the time.
+
+```{r}
+#| label: fig-heatmap
+#| fig-cap: !expr source_caption
+#| fig-height: 5
+plot_heatmap(d) +
+  labs(title    = "Summer evenings are the riskiest slot, autumn mornings the safest",
+       subtitle = "Share of flights arriving more than 15 minutes late, by month and scheduled departure time")
+```
+
+The day of the week makes a smaller difference: Saturday was the best day (`r k$sat` late) and Thursday the worst (`r k$thu`).
+
+## What this means for your next trip
+
+If you want to arrive on time:
+
+1. **Fly early.** A flight before 8 am is about three times less likely to be late than one in the evening.
+2. **Fly in autumn if you can.** September to November is the calmest season.
+3. **Plan a buffer in bad weather,** and when the stakes are high (a wedding, a connection, a cruise), in summer and December.
+4. **Check the airline's record,** but don't pay much extra for it: time of day matters more.
+
+These numbers are from one city and one year (2013), so exact percentages will be different today. But the reasons behind them, such as the domino effect during the day and holiday and storm seasons, have not gone away.
+
+## About this story {.appendix}
+
+Data: US Bureau of Transportation Statistics and hourly weather records, as provided in the R package *nycflights13*. Methods and code: see the [Appendix](appendix.qmd).

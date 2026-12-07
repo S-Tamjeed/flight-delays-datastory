@@ -1,0 +1,47 @@
+project:
+  type: website
+  output-dir: docs          # GitHub Pages can serve straight from /docs
+  render:
+    - index.qmd
+    - report.qmd
+    - slides.qmd
+    - dashboard.qmd         # optional — delete this line and the file if you skip the dashboard
+    - appendix.qmd
+
+website:
+  title: "The Early Bird Catches the Plane"
+  site-url: "https://YOUR-ORG.github.io/YOUR-REPO/"
+  repo-url: "https://github.com/YOUR-ORG/YOUR-REPO"
+  repo-actions: [source]
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+      - href: report.qmd
+        text: Report
+      - href: slides.qmd
+        text: Slides
+      - href: dashboard.qmd
+        text: Explore
+      - href: appendix.qmd
+        text: Appendix
+  page-footer:
+    center: "MDSSB-MET-03 Visual Communication and Data Story-telling · Constructor University · Fall 2026"
+
+execute:
+  echo: false               # readers never see code by default
+  warning: false
+  message: false
+  freeze: auto              # only re-run code in pages you changed
+
+format:
+  html:
+    theme:
+      light: [cosmo, styles.scss]
+    toc: true
+    fig-width: 8
+    fig-height: 4.5
+    fig-align: center
+    code-tools: false
+
+bibliography: references.bib

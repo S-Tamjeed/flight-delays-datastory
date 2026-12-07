@@ -1,0 +1,22 @@
+/*-- scss:defaults --*/
+// One accent colour for the "story" data, grey for context.
+// Keep in sync with R/theme.R
+$story-accent: #C8553D;
+$story-context: #9AA0A6;
+
+$primary: $story-accent;
+$font-size-root: 18px;
+$line-height-base: 1.6;
+
+/*-- scss:rules --*/
+// Readable article column
+main.content { max-width: 760px; }
+
+// Pull-quote style for key insights in the report
+.insight {
+  border-left: 4px solid $story-accent;
+  padding: 0.4rem 1rem;
+  margin: 1.5rem 0;
+  font-size: 1.15rem;
+  font-weight: 500;
+}

@@ -1,0 +1,113 @@
+---
+title: "Explore: When is your flight likely to be late?"
+format: dashboard
+---
+
+```{r}
+#| label: setup
+source("R/theme.R")
+d <- load_flights()
+
+# Small summary table for the interactive charts (counts per airport x airline x month x hour)
+agg <- arrived(d) |>
+  group_by(airport, airline, month = as.character(month), hour) |>
+  summarise(n = n(), late = sum(late), .groups = "drop")
+ojs_define(agg = agg)
+```
+
+## {.sidebar}
+
+```{ojs}
+//| echo: false
+viewof airport = Inputs.select(["All airports", "JFK", "LaGuardia", "Newark"], {label: "Airport"})
+```
+
+```{ojs}
+//| echo: false
+viewof airline = Inputs.select(["All airlines", ...airlineList], {label: "Airline"})
+```
+
+```{ojs}
+//| echo: false
+md`**${d3.sum(filtered, d => d.n).toLocaleString("en-US")}** flights in this selection, **${d3.format(".0%")(d3.sum(filtered, d => d.late) / Math.max(1, d3.sum(filtered, d => d.n)))}** of them late.`
+```
+
+Pick an airport and an airline to see when their flights were most often late.
+
+A flight counts as **late** if it arrived more than 15 minutes after schedule.
+
+Data: all flights from New York City in 2013 (US Bureau of Transportation Statistics, via R package nycflights13).
+
+::: {.visually-hidden}
+<!-- Helper cells: hidden visually but kept "on screen", because Quarto only runs visible OJS cells -->
+
+```{ojs}
+//| echo: false
+data = transpose(agg)
+```
+
+```{ojs}
+//| echo: false
+airlineList = Array.from(new Set(data.map(d => d.airline))).sort()
+```
+
+```{ojs}
+//| echo: false
+filtered = data.filter(d =>
+  (airport === "All airports" || d.airport === airport) &&
+  (airline === "All airlines" || d.airline === airline))
+```
+
+```{ojs}
+//| echo: false
+// Share of late flights per group; groups with fewer than 30 flights are hidden
+function summarise(rows, key) {
+  return d3.rollups(rows, v => ({n: d3.sum(v, d => d.n), late: d3.sum(v, d => d.late)}), key)
+    .map(([k, s]) => ({key: k, n: s.n, share: s.late / s.n}))
+    .filter(d => d.n >= 30)
+}
+```
+
+```{ojs}
+//| echo: false
+monthOrder = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+```
+:::
+
+## Column
+
+```{ojs}
+//| echo: false
+//| title: "Share of flights arriving late, by scheduled departure hour"
+Plot.plot({
+  marginLeft: 50,
+  x: {label: "Scheduled departure hour"},
+  y: {label: "Share late", tickFormat: ".0%", domain: [0, 0.6]},
+  marks: [
+    Plot.barY(summarise(filtered, d => d.hour), {
+      x: "key", y: "share", fill: d => d.key <= 7 ? "#2A7F86" : "#B8BDC2",
+      tip: true, title: d => `${d.key}:00 · ${d3.format(".0%")(d.share)} late (${d.n} flights)`
+    }),
+    Plot.ruleY([0])
+  ]
+})
+```
+
+## Column
+
+```{ojs}
+//| echo: false
+//| title: "Share of flights arriving late, by month"
+Plot.plot({
+  marginLeft: 50,
+  x: {label: null, domain: monthOrder},
+  y: {label: "Share late", tickFormat: ".0%", domain: [0, 0.6]},
+  marks: [
+    Plot.barY(summarise(filtered, d => d.month), {
+      x: "key", y: "share", fill: "#C8553D",
+      tip: true, title: d => `${d.key} · ${d3.format(".0%")(d.share)} late (${d.n} flights)`
+    }),
+    Plot.ruleY([0])
+  ]
+})
+```

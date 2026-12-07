@@ -1,0 +1,18 @@
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.quarto/
+*_files/
+*_cache/
+.DS_Store
+Thumbs.db
+# Keep docs/ (the rendered site for GitHub Pages) and _freeze/ committed.
+# Uncomment if your raw data is too large or not allowed to be shared:
+# data/raw/
+
+/.quarto/
+**/*.quarto_ipynb
+
+# Local tool settings
+.claude/

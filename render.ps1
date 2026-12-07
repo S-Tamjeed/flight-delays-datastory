@@ -14,4 +14,6 @@ Push-Location $build
 try { & "C:\Program Files\Quarto\bin\quarto.exe" render } finally { Pop-Location }
 robocopy "$build\docs" "$proj\docs" /MIR /NFL /NDL /NJH /NJS | Out-Null
 robocopy "$build\_freeze" "$proj\_freeze" /MIR /NFL /NDL /NJH /NJS | Out-Null
+# GitHub Pages: serve docs/ as plain files (no Jekyll processing)
+New-Item -ItemType File -Force (Join-Path $proj "docs\.nojekyll") | Out-Null
 Write-Host "Done: open docs\index.html"

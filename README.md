@@ -6,7 +6,7 @@ Data story for **MDSSB-MET-03 Visual Communication and Data Story-telling** (Con
 
 Team: Syed Tamjeed (Tsyed@constructor.university) · Syed Arshan (Asyed@constructor.university)
 
-🌐 Website: https://tsyed0604.github.io/flight-delays-datastory/
+🌐 Website: https://s-tamjeed.github.io/flight-delays-datastory/
 
 ## About this project
 

@@ -172,7 +172,7 @@
     "href": "slides.html#book-the-first-flight-of-the-day.",
     "title": "The Early Bird Catches the Plane",
     "section": "Book the first flight of the day.",
-    "text": "Book the first flight of the day.\nClosing / Key message\nBook the firstflight of the day.\nFly early. Fly in autumn. Plan a buffer for rain, summer and December.\n\n\nData & reproducibility\nUS Bureau of Transportation Statistics, via R package nycflights13 (Wickham, 2021) Project repository: github.com/tsyed0604/flight-delays-datastory Contact: Tsyed@constructor.university · Asyed@constructor.university\nSyed Tamjeed · Syed Arshan\n\nThank you.\n\n\n0:45 – Presenter: Syed Arshan. Repeat the one message: if you can, book the first flight of the day. Point to the website for the full report and the interactive dashboard. Thank the audience."
+    "text": "Book the first flight of the day.\nClosing / Key message\nBook the firstflight of the day.\nFly early. Fly in autumn. Plan a buffer for rain, summer and December.\n\n\nData & reproducibility\nUS Bureau of Transportation Statistics, via R package nycflights13 (Wickham, 2021) Project repository: github.com/S-Tamjeed/flight-delays-datastory Contact: Tsyed@constructor.university · Asyed@constructor.university\nSyed Tamjeed · Syed Arshan\n\nThank you.\n\n\n0:45 – Presenter: Syed Arshan. Repeat the one message: if you can, book the first flight of the day. Point to the website for the full report and the interactive dashboard. Thank the audience."
   },
   {
     "objectID": "index.html",

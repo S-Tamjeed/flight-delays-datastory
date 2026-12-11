@@ -10,8 +10,8 @@ project:
 
 website:
   title: "The Early Bird Catches the Plane"
-  site-url: "https://tsyed0604.github.io/flight-delays-datastory/"
-  repo-url: "https://github.com/tsyed0604/flight-delays-datastory"
+  site-url: "https://s-tamjeed.github.io/flight-delays-datastory/"
+  repo-url: "https://github.com/S-Tamjeed/flight-delays-datastory"
   repo-actions: [source]
   navbar:
     left:
